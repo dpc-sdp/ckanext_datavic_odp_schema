@@ -524,8 +524,7 @@ def audit_filestore(purge_orphanage: bool = False):
     # Validate storage configuration before creating the report directory.
     storage_path = tk.config.get("ckan.storage_path")
     if not storage_path:
-        click.secho("ckan.storage_path is not configured.", fg="red")
-        return
+        raise click.ClickException("ckan.storage_path is not configured.")
 
     storage_path = os.path.realpath(storage_path)
     output_dir = os.path.join(storage_path, FILESTORE_AUDIT_OUTPUT_DIR)
@@ -657,8 +656,7 @@ def audit_filestore(purge_orphanage: bool = False):
         counted_files += row["file_count"]
         counted_size += row["size_bytes"]
     if counted_files != total_files or counted_size != total_size:
-        click.secho("Namespace totals do not match file inventory.", fg="red")
-        return
+        raise click.ClickException("Namespace totals do not match file inventory.")
 
     click.secho(f"Wrote filestore baseline to {output_dir}", fg="green")
     click.secho(
@@ -694,7 +692,8 @@ def _filestore_audit_move_orphans(
         )
         writer.writeheader()
         for item in files:
-            if item["exists_in_database"] or item["resource_in_trash"]:
+            # Nothing can mark an UNKNOWN file as referenced, so it is reported but never moved.
+            if item["namespace"] == "UNKNOWN" or item["exists_in_database"] or item["resource_in_trash"]:
                 continue
             source = item["path"]
             relative_path = os.path.relpath(source, storage_path)
